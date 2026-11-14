@@ -1,6 +1,6 @@
 {
   "name": "dom-primitive-engine",
-  "version": "1.18.0",
+  "version": "1.19.1",
   "description": "Browser-side DOM primitives with JSON-driven instructions",
   "type": "module",
   "license": "MIT",
@@ -9,19 +9,11 @@
     ".": "./src/index.js"
   },
   "files": [
-    "src/index.js",
-    "src/v18",
-    "docs",
-    "README.md",
-    "LICENSE"
+    "src",
+    "README.md"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "test": "node --test"
+    "build": "npx @keshavsoft/build-cli"
   },
-  "devDependencies": {
-    "vite": "^6.4.1"
-  }
+  "devDependencies": {}
 }

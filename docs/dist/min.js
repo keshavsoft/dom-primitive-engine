@@ -1,129 +1,101 @@
-const h = {
-  version: "1.18.0",
-  name: "dom-primitive-engine"
-}, b = (e, { readRow: n, readFooter: r } = {}, t = h) => {
-  if (!(!e || typeof globalThis > "u"))
-    return globalThis.ks ?? (globalThis.ks = {}), globalThis.ks.domPrimitiveEngine = {
-      meta: t,
-      runInstructions: e,
-      readRow: n,
-      readFooter: r
-    }, globalThis.ks.domPrimitiveEngine;
-}, A = ({ element: e, previousResult: n, instruction: r, clientData: t }) => {
-  const o = r.sourcePath.fileName;
-  if (o === "root") return e;
-  if (o === "previous") return n;
-  if (o === "clientData") return t;
-}, S = (e, n) => {
-  const r = e.arguments ?? {}, t = r.columns ?? n.columns, o = r.options ?? n.options, s = r.data ?? n.data;
-  return { ...r, columns: t, options: o, data: s };
-}, k = ({ element: e, previousResult: n, instruction: r, clientData: t, operations: o }) => {
-  var u;
-  const s = A({ element: e, previousResult: n, instruction: r, clientData: t }), c = S(r, t), l = o[r.func] ?? t[r.func] ?? ((u = t == null ? void 0 : t.functions) == null ? void 0 : u[r.func]);
-  if (typeof l != "function")
-    throw new TypeError(`Unknown primitive operation: "${r.func}"`);
-  return l(s, c, t);
-}, E = (e, n, r) => {
-  const t = e, o = n.selector;
-  return t.closest(o);
-}, T = (e, n, r) => {
-  const t = e, o = n.selector;
-  return !t || typeof t.querySelector != "function" ? null : t.querySelector(o);
-}, _ = (e, n, r) => {
-  const t = e, o = n.selector;
-  return Array.from(t.querySelectorAll(o));
-}, w = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
-  __proto__: null,
-  closest: E,
-  querySelector: T,
-  querySelectorAll: _
-}, Symbol.toStringTag, { value: "Module" })), d = (e, n, r) => {
-  const t = e, o = n.trim ?? !0, s = t.textContent ?? "";
-  return o ? s.trim() : s;
-}, i = (e, n, r) => {
-  var c, l, u;
-  const t = e, o = (c = t.tagName) == null ? void 0 : c.toLowerCase(), s = (l = t.type) == null ? void 0 : l.toLowerCase();
-  return s === "checkbox" ? t.checked ? t.value || !0 : !1 : s === "radio" ? t.checked ? t.value : void 0 : o === "select" && t.multiple ? Array.from(t.selectedOptions, (a) => a.value) : "value" in t && o !== "button" ? t.value : ((u = t.textContent) == null ? void 0 : u.trim()) ?? "";
-}, f = (e, n, r) => {
-  const t = e, o = n.columns ?? r.columns ?? [], s = n.read ?? "text", c = {};
-  return t.forEach((l, u) => {
-    const a = o[u];
-    if (!a) return;
-    const v = s === "value" ? i(l) : d(l, {});
-    c[a] = v;
-  }), c;
-}, y = (e, n, r) => {
-  const t = e, o = {};
-  return t.forEach((s) => {
-    var u;
-    const c = s.name;
-    if (!c) return;
-    const l = i(s);
-    ((u = s.type) == null ? void 0 : u.toLowerCase()) === "radio" && l === void 0 || (Object.hasOwn(o, c) ? (Array.isArray(o[c]) || (o[c] = [o[c]]), o[c].push(l)) : o[c] = l);
-  }), o;
-}, N = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
-  __proto__: null,
-  mapNamedValues: y,
-  mapValues: f,
-  readText: d,
-  readValue: i
-}, Symbol.toStringTag, { value: "Module" })), O = (e, n, r) => {
-  const t = (n == null ? void 0 : n.key) ?? "Enter", o = e && typeof e == "object" && "key" in e ? e : (n == null ? void 0 : n.event) ?? (r == null ? void 0 : r.event);
-  return !o || o.key !== t ? null : o.target ?? o.currentTarget ?? e;
-}, P = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
-  __proto__: null,
-  isKey: O
-}, Symbol.toStringTag, { value: "Module" })), x = { ...w, ...N, ...P }, m = (e, n, r = {}) => {
-  let t = e;
-  for (const o of n) {
-    if (t === null)
-      return null;
-    t = k({
-      element: e,
-      previousResult: t,
-      instruction: o,
-      clientData: r,
-      operations: x
-    });
-  }
-  return t;
-}, p = (e) => {
-  const n = (e == null ? void 0 : e.target) ?? (e == null ? void 0 : e.currentTarget) ?? e;
-  if (!n) throw new TypeError("A DOM element or event is required");
-  return n;
-}, g = (e) => (Array.isArray(e) ? e : (e == null ? void 0 : e.columns) ?? []).map((r) => typeof r == "string" ? r : (r == null ? void 0 : r.columnName) ?? (r == null ? void 0 : r.name) ?? (r == null ? void 0 : r.key)), j = [
-  {
-    sourcePath: { fileName: "root" },
-    func: "closest",
-    arguments: { selector: "tr" }
-  },
-  {
-    sourcePath: { fileName: "previous" },
-    func: "querySelectorAll",
-    arguments: { selector: "td:not(:last-child)" }
-  }
-], q = [
-  {
-    sourcePath: { fileName: "root" },
-    func: "closest",
-    arguments: { selector: "tfoot" }
-  },
-  {
-    sourcePath: { fileName: "previous" },
-    func: "querySelectorAll",
-    arguments: { selector: "input, select, textarea" }
-  }
-], C = (e, n = []) => {
-  const r = m(p(e), j);
-  return f(r, { columns: g(n), read: "text" });
-}, I = (e, n = []) => {
-  const r = m(p(e), q);
-  return Array.from(r).some((t) => t.name) ? y(r) : f(r, { columns: g(n), read: "value" });
-};
-b(m, { readRow: C, readFooter: I });
-export {
-  m as default,
-  I as readFooter,
-  C as readRow,
-  m as runInstructions
-};
+// \0rolldown/runtime.js
+var e = Object.defineProperty, t = (t, n) => {
+	let r = {};
+	for (var i in t) e(r, i, {
+		get: t[i],
+		enumerable: !0
+	});
+	return n || e(r, Symbol.toStringTag, { value: "Module" }), r;
+}, n = {
+	version: "1.19.1",
+	name: "dom-primitive-engine"
+}, r = (e) => {
+	e && typeof globalThis < "u" && (globalThis.ks ??= {}, globalThis.ks.domPrimitive ??= {}, globalThis.ks.domPrimitive.engine = {
+		meta: n,
+		runInstructions: e
+	});
+}, i = ({ element: e, previousResult: t, instruction: n, clientData: r }) => {
+	let i = n.sourcePath.fileName;
+	if (i === "root") return e;
+	if (i === "previous") return t;
+	if (i === "clientData") return r;
+}, a = (e, t) => {
+	let n = e.arguments ?? {}, r = n.columns ?? t.columns, i = n.options ?? t.options, a = n.data ?? t.data;
+	return {
+		...n,
+		columns: r,
+		options: i,
+		data: a
+	};
+}, o = ({ element: e, previousResult: t, instruction: n, clientData: r, operations: o }) => {
+	let s = i({
+		element: e,
+		previousResult: t,
+		instruction: n,
+		clientData: r
+	}), c = a(n, r), l = o[n.func] ?? r[n.func] ?? r?.functions?.[n.func];
+	if (typeof l != "function") throw TypeError(`Unknown primitive operation: "${n.func}"`);
+	return l(s, c, r);
+}, s = (e, t, n) => {
+	let r = e, i = t.selector;
+	return r.closest(i);
+}, c = (e, t, n) => {
+	let r = e, i = t.selector;
+	return !r || typeof r.querySelector != "function" ? null : r.querySelector(i);
+}, l = (e, t, n) => {
+	let r = e, i = t.selector;
+	return Array.from(r.querySelectorAll(i));
+}, u = /* @__PURE__ */ t({
+	closest: () => s,
+	querySelector: () => c,
+	querySelectorAll: () => l
+}), d = (e, t, n) => {
+	let r = e, i = t.trim ?? !0, a = r.textContent ?? "";
+	return i ? a.trim() : a;
+}, f = (e, t, n) => {
+	let r = e, i = r.tagName?.toLowerCase(), a = r.type?.toLowerCase();
+	return a === "checkbox" ? r.checked ? r.value || !0 : !1 : a === "radio" ? r.checked ? r.value : void 0 : i === "select" && r.multiple ? Array.from(r.selectedOptions, (e) => e.value) : "value" in r && i !== "button" ? r.value : r.textContent?.trim() ?? "";
+}, p = (e, t, n) => {
+	let r = e, i = t.columns ?? n.columns ?? [], a = t.read ?? "text", o = {};
+	return r.forEach((e, t) => {
+		let r = i[t];
+		if (!r) return;
+		let s = a === "value" ? f(e, {}, n) : d(e, {}, n);
+		o[r] = s;
+	}), o;
+}, m = (e, t, n) => {
+	let r = e, i = {};
+	return r.forEach((e) => {
+		let t = e.name;
+		if (!t) return;
+		let r = f(e, {}, n);
+		(e.type?.toLowerCase() !== "radio" || r !== void 0) && (Object.hasOwn(i, t) ? (Array.isArray(i[t]) || (i[t] = [i[t]]), i[t].push(r)) : i[t] = r);
+	}), i;
+}, h = /* @__PURE__ */ t({
+	mapNamedValues: () => m,
+	mapValues: () => p,
+	readText: () => d,
+	readValue: () => f
+}), g = (e, t, n) => {
+	let r = t?.key ?? "Enter", i = e && typeof e == "object" && "key" in e ? e : t?.event ?? n?.event;
+	return !i || i.key !== r ? null : i.target ?? i.currentTarget ?? e;
+}, _ = /* @__PURE__ */ t({ isKey: () => g }), v = {
+	...u,
+	...h,
+	..._
+}, y = (e, t, n = {}) => {
+	let r = e;
+	for (let i of t) {
+		if (r === null) return null;
+		r = o({
+			element: e,
+			previousResult: r,
+			instruction: i,
+			clientData: n,
+			operations: v
+		});
+	}
+	return r;
+}, b = y;
+r(y);
+export { b as default, y as runInstructions };
