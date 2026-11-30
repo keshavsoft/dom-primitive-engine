@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Pipeline — dom-primitive-engine</title>
+<style>
+:root {
+  --bg:#0d0f14; --surface:#161a22; --surface2:#1e2330; --border:#2a3040;
+  --accent:#4f8ef7; --accent2:#a78bfa; --accent3:#34d399; --accent4:#fb923c;
+  --text:#c9d1e0; --text-dim:#6b7592; --text-bright:#eef2ff; --code-bg:#111520;
+  --radius:10px; --mono:'Fira Code','Cascadia Code','JetBrains Mono',monospace;
+}
+body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; font-size:15px; line-height:1.65; min-height:100vh; }
+.page { max-width:820px; margin:0 auto; padding:0 24px 80px; }
+.hero { padding:60px 0 48px; text-align:center; }
+.eyebrow { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:var(--accent); background:rgba(79,142,247,.12); border:1px solid rgba(79,142,247,.25); padding:4px 14px; border-radius:100px; margin-bottom:18px; }
+h1 { font-size:clamp(1.8rem,4vw,2.8rem); font-weight:800; color:var(--text-bright); margin-bottom:16px; }
+h1 span { color:var(--accent3); }
+p.sub { font-size:16px; color:var(--text-dim); max-width:520px; margin:0 auto 24px; }
+h2 { font-size:1.1rem; font-weight:700; color:var(--text-bright); margin:28px 0 10px; }
+h3 { font-size:.95rem; font-weight:700; color:var(--accent2); margin:20px 0 8px; }
+p { margin-bottom:14px; }
+code { font-family:var(--mono); font-size:.9em; color:var(--accent2); background:rgba(167,139,250,.1); padding:1px 5px; border-radius:4px; }
+hr { border:none; border-top:1px solid var(--border); margin:48px 0; }
+.code-block { background:var(--code-bg); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; margin:14px 0; overflow-x:auto; position:relative; }
+.code-block pre { font-family:var(--mono); font-size:13px; line-height:1.7; color:var(--text); white-space:pre; }
+.code-label { position:absolute; top:10px; right:14px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-dim); }
+.kw { color:#c792ea; } .fn { color:#82aaff; } .str { color:#c3e88d; } .cmt { color:#546e7a; font-style:italic; } .num { color:#f78c6c; } .obj { color:#ffcb6b; } .pun { color:#89ddff; }
+.callout { border-radius:var(--radius); padding:16px 20px; margin:18px 0; font-size:14px; border-left:3px solid; }
+.callout.info { background:rgba(79,142,247,.08); border-color:var(--accent); color:var(--accent); }
+.callout.tip  { background:rgba(52,211,153,.08);  border-color:var(--accent3); color:var(--accent3); }
+.callout.warn { background:rgba(251,146,60,.08);   border-color:var(--accent4); color:var(--accent4); }
+.table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin:18px 0; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { background:var(--surface2); color:var(--text-dim); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.1em; padding:10px 16px; text-align:left; border-bottom:1px solid var(--border); }
+td { padding:10px 16px; border-bottom:1px solid var(--border); vertical-align:top; }
+tr:last-child td { border-bottom:none; }
+td:first-child { font-family:var(--mono); font-size:12px; color:var(--text-bright); white-space:nowrap; }
+td:nth-child(2) { color:var(--text-dim); }
+.nav-links { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 32px; }
+.nav-links a { color:var(--text-dim); text-decoration:none; font-size:13px; padding:6px 14px; border:1px solid var(--border); border-radius:100px; background:var(--surface); }
+.nav-links a:hover { color:var(--text-bright); border-color:var(--accent); }
+.nav-links a.active { color:var(--accent); border-color:var(--accent); background:rgba(79,142,247,.08); }
+footer { border-top:1px solid var(--border); padding:28px 0; text-align:center; color:var(--text-dim); font-size:13px; }
+footer a { color:var(--accent); text-decoration:none; }
+
+/* Pipeline flow boxes */
+.pipeline { display:flex; flex-direction:column; align-items:center; gap:0; margin:28px 0; }
+.flow-box { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px 24px; min-width:320px; max-width:480px; width:100%; }
+.flow-box .label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--text-dim); margin-bottom:4px; }
+.flow-box .content { font-family:var(--mono); font-size:13px; color:var(--text-bright); }
+.flow-box .aside { font-size:12px; color:var(--text-dim); margin-top:4px; }
+.flow-arrow { display:flex; flex-direction:column; align-items:center; padding:4px 0; }
+.flow-arrow .func-label { font-family:var(--mono); font-size:12px; color:var(--accent2); background:rgba(167,139,250,.1); padding:3px 12px; border-radius:100px; margin-bottom:2px; }
+.flow-arrow .arrow-line { font-size:18px; color:var(--border); line-height:1; }
+.flow-box.result { border-color:var(--accent3); }
+.flow-box.result .content { color:var(--accent3); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">dom-primitive-engine</div>
+    <h1>The Instruction <span>Pipeline</span></h1>
+    <p class="sub">How steps chain: root → previous → result</p>
+  </div>
+
+  <nav class="nav-links">
+    <a href="../../README.md">← Back to README</a>
+    <a href="../01-why/">01 · Why</a>
+    <a class="active" href="#">02 · Pipeline</a>
+    <a href="../03-find/">03 · Find</a>
+    <a href="../04-read/">04 · Read</a>
+    <a href="../05-table-readers/">05 · Table Readers</a>
+    <a href="../06-architecture/">06 · Architecture</a>
+  </nav>
+
+  <hr />
+
+  <h2>The Core Concept</h2>
+  <p>
+    The pipeline is a simple loop. Each instruction step receives an <strong>input</strong>, 
+    runs <strong>one primitive function</strong>, and passes its output forward as <code>"previous"</code>. 
+    The pipeline runner doesn't know what the primitives do — it just resolves the input source, 
+    calls the function, and stores the result.
+  </p>
+
+  <h3>The three sourcePath values</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>sourcePath.fileName</th>
+          <th>What it resolves to</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>"root"</td>
+          <td style="color:var(--text);">The starting element passed to <code>runInstructions()</code> — typically the DOM element the user interacted with (a button, a cell, a link)</td>
+        </tr>
+        <tr>
+          <td>"previous"</td>
+          <td style="color:var(--text);">The output of the previous step. On the first step, this is <code>undefined</code>. Each step builds on the last.</td>
+        </tr>
+        <tr>
+          <td>"clientData"</td>
+          <td style="color:var(--text);">The <code>clientData</code> object passed to <code>runInstructions()</code>. Used to inject runtime configuration — column names, feature flags, server-driven values.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr />
+
+  <h2>Visual Pipeline — Row Extraction</h2>
+  <p>
+    Here is what happens when a user clicks a button inside a table row. 
+    The pipeline starts from the clicked button and ends with a named data object.
+  </p>
+
+  <div class="pipeline">
+    <div class="flow-box">
+      <div class="label">Input — sourcePath: "root"</div>
+      <div class="content">&lt;button&gt; inside .ks-control</div>
+      <div class="aside">The element the user clicked — passed as startElement</div>
+    </div>
+    <div class="flow-arrow">
+      <div class="func-label">func: "closest" · selector: "tr"</div>
+      <div class="arrow-line">↓</div>
+    </div>
+    <div class="flow-box">
+      <div class="label">Output → becomes "previous"</div>
+      <div class="content">&lt;tr&gt; element</div>
+      <div class="aside">The ancestor row containing the clicked button</div>
+    </div>
+    <div class="flow-arrow">
+      <div class="func-label">func: "querySelectorAll" · selector: "td[data-field]"</div>
+      <div class="arrow-line">↓</div>
+    </div>
+    <div class="flow-box">
+      <div class="label">Output → becomes "previous"</div>
+      <div class="content">[&lt;td&gt;, &lt;td&gt;, &lt;td&gt;, &lt;td&gt;]</div>
+      <div class="aside">Array of data cells — action cells excluded by selector</div>
+    </div>
+    <div class="flow-arrow">
+      <div class="func-label">func: "mapValues" · read: "text"</div>
+      <div class="arrow-line">↓</div>
+    </div>
+    <div class="flow-box result">
+      <div class="label">Final Result</div>
+      <div class="content">{ id: "1", name: "Hex Bolt", category: "Fasteners", quantity: "100" }</div>
+      <div class="aside">Named object — columns from clientData</div>
+    </div>
+  </div>
+
+  <hr />
+
+  <h2>rowInstructions.json — Annotated</h2>
+  <p>
+    The full instruction set for row extraction. Three steps, each with a <code>narration</code> 
+    that serves as both documentation and the debug trace message.
+  </p>
+
+  <div class="code-block">
+    <span class="code-label">rowInstructions.json</span>
+    <pre><span class="pun">[</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Start from the clicked element, walk up the DOM to the nearest row"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"closest"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"root"</span> <span class="pun">},</span>   <span class="cmt">// ← "root" = the button the user clicked</span>
+    <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"selector"</span><span class="pun">:</span> <span class="str">"tr"</span> <span class="pun">}</span>
+  <span class="pun">},</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"From the row, collect all cells that carry data-field (excludes action cells)"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"querySelectorAll"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"previous"</span> <span class="pun">},</span> <span class="cmt">// ← "previous" = the &lt;tr&gt; from step 1</span>
+    <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"selector"</span><span class="pun">:</span> <span class="str">"td[data-field]"</span> <span class="pun">}</span>
+  <span class="pun">},</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Map each cell by position to its column name, read as text"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"mapValues"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"previous"</span> <span class="pun">},</span> <span class="cmt">// ← "previous" = the [td, td, td] array from step 2</span>
+    <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"read"</span><span class="pun">:</span> <span class="str">"text"</span> <span class="pun">}</span>
+    <span class="cmt">// columns come from clientData — not hardcoded here</span>
+  <span class="pun">}</span>
+<span class="pun">]</span></pre>
+  </div>
+
+  <hr />
+
+  <h2>footerInstructions.json — Annotated</h2>
+  <p>
+    The footer pipeline is structurally identical but targets a form in <code>&lt;tfoot&gt;</code>. 
+    Instead of <code>mapValues</code> (positional), it uses <code>mapNamedValues</code> — 
+    reading each control by its <code>name</code> attribute.
+  </p>
+
+  <div class="code-block">
+    <span class="code-label">footerInstructions.json</span>
+    <pre><span class="pun">[</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Start from the add button, walk up to the footer"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"closest"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"root"</span> <span class="pun">},</span>   <span class="cmt">// ← "root" = the Add button</span>
+    <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"selector"</span><span class="pun">:</span> <span class="str">"tfoot"</span> <span class="pun">}</span>
+  <span class="pun">},</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Collect all named form controls inside the footer"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"querySelectorAll"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"previous"</span> <span class="pun">},</span> <span class="cmt">// ← "previous" = the &lt;tfoot&gt; from step 1</span>
+    <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"selector"</span><span class="pun">:</span> <span class="str">"[name]"</span> <span class="pun">}</span>
+  <span class="pun">},</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Map each control by its name attribute to build the data object"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"mapNamedValues"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"previous"</span> <span class="pun">},</span> <span class="cmt">// ← "previous" = the [input, input, input] array</span>
+    <span class="str">"arguments"</span><span class="pun">: {}</span>
+    <span class="cmt">// No positional columns needed — name attributes do the mapping</span>
+  <span class="pun">}</span>
+<span class="pun">]</span></pre>
+  </div>
+
+  <div class="callout info">
+    <strong>Design note:</strong> The pipeline is a pure data transformation. No step knows about the user action that triggered it. No step knows about the other steps. Each only knows its input and its one primitive function. This makes every step independently testable with a plain function call — no DOM setup, no event simulation.
+  </div>
+
+  <hr />
+
+  <footer>
+    dom-primitive-engine &mdash;
+    <a href="https://www.npmjs.com/package/dom-primitive-engine" target="_blank" rel="noopener">npm package</a>
+  </footer>
+
+</div>
+</body>
+</html>

@@ -1,272 +1,212 @@
-# DOM Primitive Engine
+# dom-primitive-engine
 
 > **Browser-native, declarative, instruction-driven DOM extraction engine.**  
-> Zero dependencies. Built purely on standard Web APIs. Single source of truth: `v18`.
+> Element in. Instruction pipeline runs. Clean JSON object out. Zero dependencies.
+
+[![npm version](https://img.shields.io/npm/v/dom-primitive-engine.svg?style=flat-square)](https://www.npmjs.com/package/dom-primitive-engine)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
 ---
 
-## 🤝 Pairing with `dom-primitive-bindings`
+## 📦 NPM
 
-In **v18**, event delegation is fully decoupled into its sibling package, **`dom-primitive-bindings`**:
+```bash
+npm install dom-primitive-engine
+```
 
-1. **The Wiring Layer (`dom-primitive-bindings`)**:
-   Attaches a single listener to the parent container using declarative `bindings.json` and intercepts bubbling events.
-2. **The Extraction Layer (`dom-primitive-engine`)**:
-   Takes the matched target element and executes `instructions.json` pipelines to extract clean, typed JSON data.
+🔗 **[npmjs.com/package/dom-primitive-engine](https://www.npmjs.com/package/dom-primitive-engine)**
+
+---
+
+## 📖 Documentation
+
+The full architectural story — why this exists, what each primitive does, and deep dives into every internal module — lives in the [`docs/`](./docs/) folder:
+
+| Chapter | Folder | What you'll learn |
+| :--- | :--- | :--- |
+| Why | [docs/01-why/index.html](./docs/01-why/index.html) | The three failure modes of imperative DOM extraction |
+| The Pipeline | [docs/02-pipeline/index.html](./docs/02-pipeline/index.html) | How instructions chain: root → previous → result |
+| Find Primitives | [docs/03-find/index.html](./docs/03-find/index.html) | `closest` and `querySelectorAll` — navigation done declaratively |
+| Read Primitives | [docs/04-read/index.html](./docs/04-read/index.html) | `readText`, `readValue`, `mapValues`, `mapNamedValues` |
+| Table Readers | [docs/05-table-readers/index.html](./docs/05-table-readers/index.html) | High-level `readRow` and `readFooter` helpers |
+| Architecture | [docs/06-architecture/index.html](./docs/06-architecture/index.html) | Full internal module map, data flow, and design decisions |
+
+---
+
+## 🎯 What This Package Does (and What It Doesn't)
+
+**`dom-primitive-engine` is the Extraction Layer.**
+
+It answers one question: *"Given this DOM element as a starting point, what structured data can I extract by following these declarative instructions?"*
+
+It does **not**:
+- Register event listeners (that's `dom-primitive-bindings`)
+- Know which event fired or which user action triggered it
+- Perform any application business logic or state mutations
 
 ```text
-[ User clicks button in Table ]
-               │
-               ▼
-┌───────────────────────────────────────────────┐
-│ dom-primitive-bindings (The Trigger / Wiring) │
-│  • Single container listener                  │
-│  • Matches target element via closest()       │
-└──────────────────────┬────────────────────────┘
-                       │ delivers matchElement
-                       ▼
-┌───────────────────────────────────────────────┐
-│ dom-primitive-engine (The Traversal / Extract)│
-│  • Runs instructions.json                     │
-│  • Traverses DOM: tr ➔ td:not(:last-child)    │
-│  • Returns clean { itemName, category, rate } │
-└───────────────────────────────────────────────┘
+[ dom-primitive-controller resolves .ks-control element ]
+                │
+                │  matched element →
+                ▼
+┌──────────────────────────────────────────────────┐
+│            dom-primitive-engine                  │  ← YOU ARE HERE
+│                                                  │
+│  runInstructions(element, instructions, data)    │
+│                                                  │
+│  Step 1: closest("tr")          → <tr>           │
+│  Step 2: querySelectorAll("td") → [td, td, td]   │
+│  Step 3: mapValues(columns)     → { id, name }   │
+│                                                  │
+│  Returns: { id: "1", name: "Hex Bolt", ... }     │
+└──────────────────────────────────────────────────┘
+                │
+                │  plain JS object →
+                ▼
+       Application Logic (render, save, delete…)
 ```
 
 ---
 
-## The Big Picture: Why DOM Primitive Engine?
+## ⚡ Quick Start
 
-In data-driven web applications (especially tables, forms, and dynamic grids), user interactions regularly require extracting structured data out of the DOM. For example:
-- A user clicks **"Show"** or **"Delete"** inside a table row.
-- A user clicks **"Save"** inside a form or table footer.
-
-Traditionally, developers write imperative, tightly-coupled DOM traversal inside event handlers:
-
-```javascript
-// Brittle imperative traversal:
-const row = button.closest("tr");
-const cells = row.querySelectorAll("td");
-const rowData = {
-  itemName: cells[1].textContent.trim(),
-  category: cells[2].textContent.trim()
-};
-```
-
-### The Problem With Imperative Extraction
-1. **Tightly coupled to layout:** If a column is added (e.g., a serial number `#` or a checkbox), cell indexes shift and your code silently returns corrupted data.
-2. **Duplicated logic:** Every table and form reinvents custom traversal and parsing code.
-3. **Hard to configure remotely:** You cannot change extraction rules from configuration files or backend APIs without deploying new JavaScript code.
-
-### The Solution: Declarative Extraction Pipelines
-**DOM Primitive Engine** separates the **event trigger** (your application's responsibility) from the **extraction journey** (the engine's responsibility).
-
-- Your UI components (like `json-renderers`) build and mount the DOM.
-- Your event listeners capture the user's action (`event.currentTarget`).
-- The **DOM Primitive Engine** executes a sequence of atomic, composable operations (**primitives**) defined in a clean JSON instruction pipeline to produce a plain JavaScript object.
-
----
-
-## How It Works: The Execution Pipeline
-
-Each instruction in the pipeline receives an input, executes one single primitive function, and passes its output forward to the next instruction:
-
-```
-[ Clicked Button ] (event.currentTarget)
-       │
-       ▼  Step 1: "sourcePath": "root", "func": "closest", "selector": "tr"
-   [ <tr> Element ]
-       │
-       ▼  Step 2: "sourcePath": "previous", "func": "querySelectorAll", "selector": "td:not(:last-child)"
-   [ Array of <td> Cells ]
-       │
-       ▼  Step 3: "sourcePath": "previous", "func": "mapValues", "columns": [...]
-   { itemName: "0.09/30mm Bolt", category: "Fasteners", ... }
-```
-
-### The Instruction Contract
-
-Each step in `instructions.json` is a declarative JSON object:
+### 1. Define the Pipeline (`instructions.json`)
 
 ```json
 [
   {
-    "narration": "Find the table row containing the clicked button.",
+    "narration":  "Find the row containing the clicked button.",
     "sourcePath": { "fileName": "root" },
-    "func": "closest",
-    "arguments": { "selector": "tr" }
+    "func":       "closest",
+    "arguments":  { "selector": "tr" }
   },
   {
-    "narration": "Collect all data cells from that row (excluding action buttons).",
+    "narration":  "Collect all data cells from that row.",
     "sourcePath": { "fileName": "previous" },
-    "func": "querySelectorAll",
-    "arguments": { "selector": "td:not(:last-child)" }
+    "func":       "querySelectorAll",
+    "arguments":  { "selector": "td[data-field]" }
   },
   {
-    "narration": "Map cell values into an object using client columns.",
+    "narration":  "Map cell text to column names.",
     "sourcePath": { "fileName": "previous" },
-    "func": "mapValues",
-    "arguments": { "read": "text" }
+    "func":       "mapValues",
+    "arguments":  { "read": "text" }
   }
 ]
 ```
 
-### Fields Explained
+### 2. Run It
 
-| Property | Purpose | Values |
+```javascript
+import { runInstructions } from "dom-primitive-engine";
+import instructions        from "./instructions.json" with { type: "json" };
+
+const clientData = { columns: ["id", "name", "category", "quantity"] };
+
+const handleShow = (clickedElement) => {
+  const rowData = runInstructions(clickedElement, instructions, clientData);
+  // → { id: "1", name: "Hex Bolt", category: "Fasteners", quantity: "120" }
+  console.log(rowData);
+};
+```
+
+---
+
+## 🧩 Available Primitives
+
+All primitives follow the unified signature: `(input, args, clientData)`.
+
+### Navigation — `find/`
+
+| Primitive | Signature | Returns |
 | :--- | :--- | :--- |
-| `narration` | Human-readable explanation of what this step does | Any descriptive string |
-| `sourcePath.fileName` | Identifies where the input to this step comes from | `"root"` (original target), `"previous"` (result of prior step), or `"clientData"` |
-| `func` | The atomic DOM primitive operation to execute | `"closest"`, `"querySelectorAll"`, `"mapValues"`, `"mapNamedValues"`, `"readText"`, `"readValue"` |
-| `arguments` | Parameters required by the primitive operation | E.g. `{ "selector": "tr" }`, `{ "read": "text" }`, `{ "trim": true }` |
+| `closest` | `(element, { selector })` | Nearest ancestor matching selector |
+| `querySelectorAll` | `(element, { selector })` | Array of all matching descendants |
 
----
+### Reading — `read/`
 
-## Available Primitives (`src/v13`)
+| Primitive | Signature | Returns |
+| :--- | :--- | :--- |
+| `readText` | `(element, { trim? })` | `.textContent`, optionally trimmed |
+| `readValue` | `(element)` | Smart form value: checkbox→bool, radio→value, multi-select→array, else→`.value` |
+| `mapValues` | `(elements[], { columns, read? }, clientData)` | `{ [column]: value }` mapped by index |
+| `mapNamedValues` | `(elements[])` | `{ [name]: value }` mapped by control `name` attribute |
 
-All operations follow a unified signature: `(input, args, clientData)`.
+### High-Level Table Helpers — `tableReaders.js`
 
-### 1. Element Navigation (`find/`)
-* **`closest(input, { selector })`**: Finds the nearest ancestor matching the CSS selector (starts from `input`).
-* **`querySelectorAll(input, { selector })`**: Queries all matching child elements and returns them as a standard JavaScript `Array`.
+```javascript
+import { readRow, readFooter } from "dom-primitive-engine";
 
-### 2. Reading & Mapping (`read/`)
-* **`readText(input, { trim = true })`**: Extracts `.textContent` from an element, with optional whitespace trimming.
-* **`readValue(input)`**: Intelligently extracts values from form controls:
-  * Checkboxes $\to$ boolean or checkbox value
-  * Radios $\to$ checked radio value
-  * Multi-selects $\to$ array of selected values
-  * Inputs / Textareas / Selects $\to$ `.value`
-  * Standard elements $\to$ trimmed `.textContent`
-* **`mapValues(elements, { columns, read = "text" }, clientData)`**: Iterates over an array of elements and maps each by index to `columns[index]`. Reads text or form value based on `read`.
-* **`mapNamedValues(controls)`**: Inspects form controls with `name` attributes (like inside a `<form>` or `<tfoot>`) and maps them directly to `{ [name]: value }`, grouping matching names into arrays automatically.
+// From any element inside a row:
+const rowData = readRow(clickedElement, ["id", "name", "category", "quantity"]);
 
-### 3. Built-in High-Level Helpers (`tableReaders.js`)
-For common table use cases, pre-composed helper functions are included:
-* **`readRow(source, columns)`**: Starting from a button or event inside a row, automatically locates the row, queries its cells, and returns an object keyed by `columns`.
-* **`readFooter(source, columns)`**: Reads inputs/selects inside the nearest `<tfoot>`, using control `name` attributes or falling back to positional `columns`.
-
----
-
-## Minimum Working Example (Step-by-Step)
-
-Here are the minimum steps to extract data from a table row when a button is clicked:
-
-### 1. Include the Library
-In your HTML, load the engine:
-
-```html
-<!-- Global CDN or local bundle -->
-<script type="module" src="https://keshavsoft.github.io/dom-primitive-engine/dist/v13/min.js"></script>
-<script type="module" src="./index.js"></script>
+// From any element inside a tfoot:
+const footerData = readFooter(clickedElement, ["name", "category", "quantity"]);
 ```
 
-*(Or via NPM: `npm install dom-primitive-engine`)*
+---
 
-### 2. Define the Pipeline (`instructions.json`)
+## 📐 Instruction Object Schema
+
+Each step in an `instructions.json` array:
+
 ```json
-[
-  {
-    "narration": "Locate row from clicked element",
-    "sourcePath": { "fileName": "root" },
-    "func": "closest",
-    "arguments": { "selector": "tr" }
-  },
-  {
-    "narration": "Collect row cells",
-    "sourcePath": { "fileName": "previous" },
-    "func": "querySelectorAll",
-    "arguments": { "selector": "td:not(:last-child)" }
-  },
-  {
-    "narration": "Map cell text to keys",
-    "sourcePath": { "fileName": "previous" },
-    "func": "mapValues",
-    "arguments": { "read": "text" }
-  }
-]
+{
+  "narration":  "Human-readable description of this step (required, documents intent)",
+  "sourcePath": { "fileName": "root | previous | clientData" },
+  "func":       "closest | querySelectorAll | readText | readValue | mapValues | mapNamedValues",
+  "arguments":  { }
+}
 ```
 
-### 3. Configure Columns & Extraction Function (`extractRow.js`)
-```javascript
-import instructions from "./instructions.json" with { type: "json" };
+| `sourcePath.fileName` | Meaning |
+| :--- | :--- |
+| `"root"` | The original starting element passed to `runInstructions` |
+| `"previous"` | The output of the immediately preceding step |
+| `"clientData"` | The `clientData` object passed to `runInstructions` |
 
-const clientData = {
-  columns: ["itemName", "category", "baseUnit", "openingRate"]
-};
+---
 
-export const extractRow = (clickedElement) =>
-  window.ks.domPrimitiveEngine.runInstructions(clickedElement, instructions, clientData);
+## 🏗️ Internal Directory Structure
+
 ```
-
-### 4. Trigger on Click (`index.js`)
-```javascript
-import { extractRow } from "./extractRow.js";
-
-document.querySelectorAll(".ks-btn-show").forEach((button) => {
-  button.addEventListener("click", (event) => {
-    const data = extractRow(event.currentTarget);
-    console.log("Extracted Row Data:", data);
-  });
-});
+src/
+├── index.js                    Entry point — re-exports from current version
+└── v19/
+    ├── index.js                Registers window.ks namespace + exports public API
+    ├── runInstructions.js      Pipeline runner — chains steps sequentially
+    ├── tableReaders.js         High-level readRow + readFooter helpers
+    ├── find/
+    │   ├── index.js            Public gateway
+    │   ├── closest.js          closest(input, { selector })
+    │   └── querySelectorAll.js querySelectorAll(input, { selector })
+    ├── read/
+    │   ├── index.js            Public gateway
+    │   ├── readText.js         readText(input, { trim })
+    │   ├── readValue.js        readValue(input)
+    │   ├── mapValues.js        mapValues(elements, args, clientData)
+    │   └── mapNamedValues.js   mapNamedValues(elements)
+    ├── register/
+    │   ├── index.js            Exposes window.ks.domPrimitiveEngine
+    │   └── meta.js             { name, version }
+    └── runInstruction/
+        ├── index.js            Resolves source + calls primitive
+        ├── getInput.js         Resolves sourcePath.fileName → actual value
+        └── getArguments.js     Merges step arguments with clientData
 ```
 
 ---
 
-## Package Consumption
+## 🔗 Related Packages
 
-### Modern ES Module (Bundler / Node)
-```javascript
-import { runInstructions, readRow, readFooter } from "dom-primitive-engine";
-
-// Using raw instructions:
-const result = runInstructions(startElement, instructions, clientData);
-
-// Or using built-in helpers:
-const rowData = readRow(event.currentTarget, ["itemName", "category", "price"]);
-```
-
-### Browser Global
-When loaded directly in a browser without a bundler, the engine registers under the `window.ks` namespace:
-```javascript
-window.ks.domPrimitiveEngine = {
-  meta: { name: "dom-primitive-engine", version: "1.13.0" },
-  runInstructions: (element, instructions, clientData) => { ... }
-};
-```
+| Package | Role | NPM |
+| :--- | :--- | :--- |
+| dom-primitive-bindings | Wiring Layer | [npmjs.com/package/dom-primitive-bindings](https://www.npmjs.com/package/dom-primitive-bindings) |
+| dom-primitive-controller | Identification Layer | [npmjs.com/package/dom-primitive-controller](https://www.npmjs.com/package/dom-primitive-controller) |
+| **dom-primitive-engine** ← *this* | Extraction Layer | [npmjs.com/package/dom-primitive-engine](https://www.npmjs.com/package/dom-primitive-engine) |
 
 ---
 
-## Directory Structure (`Single Source of Truth: v13`)
-
-```
-dom-primitive-engine/
-├── src/
-│   ├── index.js                  # Entry point (exports current v13 implementation)
-│   └── v13/
-│       ├── index.js              # Registers window.ks and exports API
-│       ├── runInstructions.js    # Pipeline runner
-│       ├── tableReaders.js       # High-level readRow & readFooter helpers
-│       ├── find/                 # DOM query primitives (closest, querySelectorAll)
-│       ├── read/                 # Extraction primitives (readText, readValue, mapValues, mapNamedValues)
-│       ├── register/             # Global window.ks namespace registration
-│       └── runInstruction/       # Step input resolver and arguments combiner
-├── docs/                         # In-depth architectural guides and interactive stories
-├── samples/v13/                  # Working reference implementations
-└── package.json
-```
-
----
-
-## Documentation & Deep-Dive Guides
-
-For comprehensive explanations, architecture diagrams, and design trade-offs, explore the `docs/` folder:
-- [Architecture & Design Story](docs/architecture.md): The philosophy of instruction-driven DOM parsing.
-- [Instruction Specification](docs/instruction-spec.md): Complete schema, arguments, and edge cases.
-- [Interactive Visual Walkthrough](docs/index.html): Open in browser to see interactive visual flowcharts of data extraction.
-
----
-
-## License
+## 📄 License
 
 MIT © KeshavSoft

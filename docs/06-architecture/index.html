@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Architecture — dom-primitive-engine</title>
+<style>
+:root {
+  --bg:#0d0f14; --surface:#161a22; --surface2:#1e2330; --border:#2a3040;
+  --accent:#4f8ef7; --accent2:#a78bfa; --accent3:#34d399; --accent4:#fb923c;
+  --text:#c9d1e0; --text-dim:#6b7592; --text-bright:#eef2ff; --code-bg:#111520;
+  --radius:10px; --mono:'Fira Code','Cascadia Code','JetBrains Mono',monospace;
+}
+body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; font-size:15px; line-height:1.65; min-height:100vh; }
+.page { max-width:820px; margin:0 auto; padding:0 24px 80px; }
+.hero { padding:60px 0 48px; text-align:center; }
+.eyebrow { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:var(--accent); background:rgba(79,142,247,.12); border:1px solid rgba(79,142,247,.25); padding:4px 14px; border-radius:100px; margin-bottom:18px; }
+h1 { font-size:clamp(1.8rem,4vw,2.8rem); font-weight:800; color:var(--text-bright); margin-bottom:16px; }
+h1 span { color:var(--accent3); }
+p.sub { font-size:16px; color:var(--text-dim); max-width:520px; margin:0 auto 24px; }
+h2 { font-size:1.1rem; font-weight:700; color:var(--text-bright); margin:28px 0 10px; }
+h3 { font-size:.95rem; font-weight:700; color:var(--accent2); margin:20px 0 8px; }
+p { margin-bottom:14px; }
+code { font-family:var(--mono); font-size:.9em; color:var(--accent2); background:rgba(167,139,250,.1); padding:1px 5px; border-radius:4px; }
+hr { border:none; border-top:1px solid var(--border); margin:48px 0; }
+.code-block { background:var(--code-bg); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; margin:14px 0; overflow-x:auto; position:relative; }
+.code-block pre { font-family:var(--mono); font-size:13px; line-height:1.7; color:var(--text); white-space:pre; }
+.code-label { position:absolute; top:10px; right:14px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-dim); }
+.kw { color:#c792ea; } .fn { color:#82aaff; } .str { color:#c3e88d; } .cmt { color:#546e7a; font-style:italic; } .num { color:#f78c6c; } .obj { color:#ffcb6b; } .pun { color:#89ddff; }
+.callout { border-radius:var(--radius); padding:16px 20px; margin:18px 0; font-size:14px; border-left:3px solid; }
+.callout.info { background:rgba(79,142,247,.08); border-color:var(--accent); color:var(--accent); }
+.callout.tip  { background:rgba(52,211,153,.08);  border-color:var(--accent3); color:var(--accent3); }
+.callout.warn { background:rgba(251,146,60,.08);   border-color:var(--accent4); color:var(--accent4); }
+.table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin:18px 0; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { background:var(--surface2); color:var(--text-dim); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.1em; padding:10px 16px; text-align:left; border-bottom:1px solid var(--border); }
+td { padding:10px 16px; border-bottom:1px solid var(--border); vertical-align:top; }
+tr:last-child td { border-bottom:none; }
+td:first-child { font-family:var(--mono); font-size:12px; color:var(--text-bright); white-space:nowrap; }
+td:nth-child(2) { color:var(--text-dim); }
+.nav-links { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 32px; }
+.nav-links a { color:var(--text-dim); text-decoration:none; font-size:13px; padding:6px 14px; border:1px solid var(--border); border-radius:100px; background:var(--surface); }
+.nav-links a:hover { color:var(--text-bright); border-color:var(--accent); }
+.nav-links a.active { color:var(--accent); border-color:var(--accent); background:rgba(79,142,247,.08); }
+footer { border-top:1px solid var(--border); padding:28px 0; text-align:center; color:var(--text-dim); font-size:13px; }
+footer a { color:var(--accent); text-decoration:none; }
+
+/* Data flow diagram boxes */
+.flow-diagram { background:var(--code-bg); border:1px solid var(--border); border-radius:var(--radius); padding:24px 28px; margin:18px 0; overflow-x:auto; }
+.flow-diagram .flow-fn { font-family:var(--mono); font-size:13px; color:var(--accent); font-weight:700; }
+.flow-diagram .flow-indent { padding-left:28px; border-left:2px solid var(--border); margin:4px 0 4px 14px; }
+.flow-diagram .flow-line { font-family:var(--mono); font-size:12px; color:var(--text); line-height:1.8; }
+.flow-diagram .flow-line .flow-step { color:var(--accent2); }
+.flow-diagram .flow-line .flow-ret { color:var(--accent3); }
+.flow-diagram .flow-comment { font-family:var(--mono); font-size:12px; color:var(--text-dim); font-style:italic; margin:4px 0; }
+.flow-diagram .flow-sep { border:none; border-top:1px dashed var(--border); margin:12px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">dom-primitive-engine</div>
+    <h1>Internal <span>Architecture</span></h1>
+    <p class="sub">Every module, every boundary, every data flow</p>
+  </div>
+
+  <nav class="nav-links">
+    <a href="../../README.md">← Back to README</a>
+    <a href="../01-why/">01 · Why</a>
+    <a href="../02-pipeline/">02 · Pipeline</a>
+    <a href="../03-find/">03 · Find</a>
+    <a href="../04-read/">04 · Read</a>
+    <a href="../05-table-readers/">05 · Table Readers</a>
+    <a class="active" href="#">06 · Architecture</a>
+  </nav>
+
+  <hr />
+
+  <h2>Module Map</h2>
+  <p>
+    The source is organized into four concerns — public API, pipeline runner, 
+    primitive functions (find / read), and browser registration. 
+    Each concern lives in its own directory with an <code>index.js</code> gateway.
+  </p>
+
+  <div class="code-block">
+    <span class="code-label">src/v19/ directory tree</span>
+    <pre><span class="obj">src/v19/</span>
+<span class="pun">├──</span> <span class="fn">index.js</span>              <span class="cmt">← public API: exports runInstructions, readRow, readFooter + registers window.ks</span>
+<span class="pun">├──</span> <span class="fn">runInstructions.js</span>    <span class="cmt">← pipeline runner: iterates steps, resolves source, calls primitive</span>
+<span class="pun">├──</span> <span class="fn">tableReaders.js</span>       <span class="cmt">← readRow + readFooter (pre-composed helpers)</span>
+<span class="pun">│</span>
+<span class="pun">├──</span> <span class="obj">find/</span>
+<span class="pun">│   ├──</span> <span class="fn">index.js</span>          <span class="cmt">← public gateway (only file imported by runInstruction/)</span>
+<span class="pun">│   ├──</span> <span class="fn">closest.js</span>        <span class="cmt">← closest(input, { selector }) → Element | null</span>
+<span class="pun">│   └──</span> <span class="fn">querySelectorAll.js</span>  <span class="cmt">← querySelectorAll(input, { selector }) → Element[]</span>
+<span class="pun">│</span>
+<span class="pun">├──</span> <span class="obj">read/</span>
+<span class="pun">│   ├──</span> <span class="fn">index.js</span>          <span class="cmt">← public gateway</span>
+<span class="pun">│   ├──</span> <span class="fn">readText.js</span>       <span class="cmt">← readText(input, { trim }) → string</span>
+<span class="pun">│   ├──</span> <span class="fn">readValue.js</span>      <span class="cmt">← readValue(input) → string | boolean | string[]</span>
+<span class="pun">│   ├──</span> <span class="fn">mapValues.js</span>      <span class="cmt">← mapValues(elements, args, clientData) → Record&lt;string,string&gt;</span>
+<span class="pun">│   └──</span> <span class="fn">mapNamedValues.js</span> <span class="cmt">← mapNamedValues(elements) → Record&lt;string, string|string[]&gt;</span>
+<span class="pun">│</span>
+<span class="pun">├──</span> <span class="obj">register/</span>
+<span class="pun">│   ├──</span> <span class="fn">index.js</span>          <span class="cmt">← window.ks.domPrimitiveEngine = { meta, runInstructions }</span>
+<span class="pun">│   └──</span> <span class="fn">meta.js</span>           <span class="cmt">← { name: "dom-primitive-engine", version: "1.19.1" }</span>
+<span class="pun">│</span>
+<span class="pun">└──</span> <span class="obj">runInstruction/</span>
+    <span class="pun">├──</span> <span class="fn">index.js</span>          <span class="cmt">← orchestrates: getInput → call primitive → return result</span>
+    <span class="pun">├──</span> <span class="fn">getInput.js</span>       <span class="cmt">← resolves sourcePath.fileName to actual value</span>
+    <span class="pun">└──</span> <span class="fn">getArguments.js</span>   <span class="cmt">← merges step.arguments with clientData</span></pre>
+  </div>
+
+  <hr />
+
+  <h2>Data Flow Diagram</h2>
+  <p>
+    The full call graph — from the entry point <code>runInstructions()</code> down to each primitive call, 
+    and back up to the final result.
+  </p>
+
+  <div class="flow-diagram">
+    <div class="flow-fn">runInstructions(startElement, instructions, clientData)</div>
+    <div class="flow-indent">
+      <div class="flow-comment">│</div>
+      <div class="flow-comment">│  for each instruction step in instructions[]:</div>
+      <div class="flow-comment">│</div>
+      <div class="flow-line">├── <span class="flow-step">runInstruction(step, { root: startElement, previous, clientData })</span></div>
+      <div class="flow-indent">
+        <div class="flow-comment">│</div>
+        <div class="flow-line">├── <span class="flow-step">getInput(step.sourcePath, { root, previous, clientData })</span></div>
+        <div class="flow-indent">
+          <div class="flow-line"><span class="flow-ret">Returns: root element | previous step output | clientData object</span></div>
+        </div>
+        <div class="flow-comment">│</div>
+        <div class="flow-line">├── <span class="flow-step">getArguments(step.arguments, clientData)</span></div>
+        <div class="flow-indent">
+          <div class="flow-line"><span class="flow-ret">Merges step's explicit arguments with columns from clientData</span></div>
+        </div>
+        <div class="flow-comment">│</div>
+        <div class="flow-line">└── <span class="flow-step">primitives[step.func](input, args, clientData)</span></div>
+        <div class="flow-indent">
+          <div class="flow-line"><span class="flow-ret">Returns new value → stored as "previous" for next step</span></div>
+        </div>
+      </div>
+      <div class="flow-comment">│</div>
+      <div class="flow-line">└── <span class="flow-ret">Returns final step's output as the extraction result</span></div>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>Short-circuit on null:</strong> If any step's <code>getInput</code> returns null (because <code>previous</code> is null — i.e. a <code>closest()</code> found no ancestor), the loop stops immediately and <code>runInstructions</code> returns null. No step is ever called with a null input.
+  </div>
+
+  <hr />
+
+  <h2>Design Decisions</h2>
+  <p>
+    Three non-obvious choices that shape how the codebase behaves under change.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Decision</th>
+          <th>Rationale</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Each stage has an index.js gateway</td>
+          <td style="color:var(--text);">No cross-sibling imports. The pipeline runner only imports from <code>find/index.js</code> and <code>read/index.js</code>, never from individual primitive files. This means primitives can be refactored, renamed, or replaced without touching the runner — the gateway absorbs the change.</td>
+        </tr>
+        <tr>
+          <td>narration is required in instructions</td>
+          <td style="color:var(--text);">It forces the author to explain intent in plain English before they write the step. The narration becomes the error message when debugging a failed step, and it's the diff-readable documentation that tells a reviewer exactly what changed and why — without needing to read the selector.</td>
+        </tr>
+        <tr>
+          <td>Returns null instead of throwing</td>
+          <td style="color:var(--text);">A null result from <code>closest()</code> means "no matching ancestor" — a valid, expected outcome (e.g., the user clicked outside a row). The pipeline propagates null and returns it. The caller decides whether null is an error. This avoids try/catch at every call site and makes null a first-class signal.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr />
+
+  <h2>Browser Global Registration</h2>
+  <p>
+    When loaded via <code>&lt;script&gt;</code> tag in a page without a bundler, the engine registers 
+    itself under the <code>window.ks</code> namespace. This allows other scripts on the page to access 
+    it without import/export semantics.
+  </p>
+
+  <div class="code-block">
+    <span class="code-label">register/index.js</span>
+    <pre><span class="cmt">// Ensures window.ks exists before assigning</span>
+window<span class="pun">.</span>ks <span class="pun">=</span> window<span class="pun">.</span>ks <span class="pun">||</span> <span class="pun">{};</span>
+
+window<span class="pun">.</span>ks<span class="pun">.</span>domPrimitiveEngine <span class="pun">= {</span>
+  <span class="obj">meta</span><span class="pun">: {</span>
+    <span class="obj">name</span><span class="pun">:</span> <span class="str">"dom-primitive-engine"</span><span class="pun">,</span>
+    <span class="obj">version</span><span class="pun">:</span> <span class="str">"1.19.1"</span>
+  <span class="pun">},</span>
+  <span class="obj">runInstructions</span><span class="pun">: (</span>element<span class="pun">,</span> instructions<span class="pun">,</span> clientData<span class="pun">) => {</span>
+    <span class="kw">return</span> <span class="fn">runInstructions</span><span class="pun">(</span>element<span class="pun">,</span> instructions<span class="pun">,</span> clientData<span class="pun">);</span>
+  <span class="pun">}</span>
+<span class="pun">};</span></pre>
+  </div>
+
+  <p>
+    When loaded as an ES module (via a bundler or <code>type="module"</code>), the registration 
+    still runs — but the caller typically uses the named exports directly. 
+    The <code>window.ks</code> registration is a compatibility layer for non-module environments 
+    and for other scripts that need to call the engine without importing it.
+  </p>
+
+  <div class="callout tip">
+    The <code>meta</code> object lets any script on the page verify which version of the engine is loaded — useful when multiple script tags or plugins coexist. Check <code>window.ks.domPrimitiveEngine.meta.version</code> in the console to confirm the active version.
+  </div>
+
+  <hr />
+
+  <footer>
+    dom-primitive-engine &mdash;
+    <a href="https://www.npmjs.com/package/dom-primitive-engine" target="_blank" rel="noopener">npm package</a>
+    &nbsp;&middot;&nbsp;
+    <a href="../dom-primitive-bindings/README.md">dom-primitive-bindings</a>
+    &nbsp;&middot;&nbsp;
+    <a href="../dom-primitive-controller/README.md">dom-primitive-controller</a>
+  </footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Why — dom-primitive-engine</title>
+<style>
+:root {
+  --bg:#0d0f14; --surface:#161a22; --surface2:#1e2330; --border:#2a3040;
+  --accent:#4f8ef7; --accent2:#a78bfa; --accent3:#34d399; --accent4:#fb923c;
+  --text:#c9d1e0; --text-dim:#6b7592; --text-bright:#eef2ff; --code-bg:#111520;
+  --radius:10px; --mono:'Fira Code','Cascadia Code','JetBrains Mono',monospace;
+}
+body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; font-size:15px; line-height:1.65; min-height:100vh; }
+.page { max-width:820px; margin:0 auto; padding:0 24px 80px; }
+.hero { padding:60px 0 48px; text-align:center; }
+.eyebrow { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:var(--accent); background:rgba(79,142,247,.12); border:1px solid rgba(79,142,247,.25); padding:4px 14px; border-radius:100px; margin-bottom:18px; }
+h1 { font-size:clamp(1.8rem,4vw,2.8rem); font-weight:800; color:var(--text-bright); margin-bottom:16px; }
+h1 span { color:var(--accent3); }
+p.sub { font-size:16px; color:var(--text-dim); max-width:520px; margin:0 auto 24px; }
+h2 { font-size:1.1rem; font-weight:700; color:var(--text-bright); margin:28px 0 10px; }
+h3 { font-size:.95rem; font-weight:700; color:var(--accent2); margin:20px 0 8px; }
+p { margin-bottom:14px; }
+code { font-family:var(--mono); font-size:.9em; color:var(--accent2); background:rgba(167,139,250,.1); padding:1px 5px; border-radius:4px; }
+hr { border:none; border-top:1px solid var(--border); margin:48px 0; }
+.code-block { background:var(--code-bg); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; margin:14px 0; overflow-x:auto; position:relative; }
+.code-block pre { font-family:var(--mono); font-size:13px; line-height:1.7; color:var(--text); white-space:pre; }
+.code-label { position:absolute; top:10px; right:14px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-dim); }
+.kw { color:#c792ea; } .fn { color:#82aaff; } .str { color:#c3e88d; } .cmt { color:#546e7a; font-style:italic; } .num { color:#f78c6c; } .obj { color:#ffcb6b; } .pun { color:#89ddff; }
+.callout { border-radius:var(--radius); padding:16px 20px; margin:18px 0; font-size:14px; border-left:3px solid; }
+.callout.info { background:rgba(79,142,247,.08); border-color:var(--accent); color:var(--accent); }
+.callout.tip  { background:rgba(52,211,153,.08);  border-color:var(--accent3); color:var(--accent3); }
+.callout.warn { background:rgba(251,146,60,.08);   border-color:var(--accent4); color:var(--accent4); }
+.table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin:18px 0; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { background:var(--surface2); color:var(--text-dim); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.1em; padding:10px 16px; text-align:left; border-bottom:1px solid var(--border); }
+td { padding:10px 16px; border-bottom:1px solid var(--border); vertical-align:top; }
+tr:last-child td { border-bottom:none; }
+td:first-child { font-family:var(--mono); font-size:12px; color:var(--text-bright); white-space:nowrap; }
+td:nth-child(2) { color:var(--text-dim); }
+.nav-links { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 32px; }
+.nav-links a { color:var(--text-dim); text-decoration:none; font-size:13px; padding:6px 14px; border:1px solid var(--border); border-radius:100px; background:var(--surface); }
+.nav-links a:hover { color:var(--text-bright); border-color:var(--accent); }
+.nav-links a.active { color:var(--accent); border-color:var(--accent); background:rgba(79,142,247,.08); }
+footer { border-top:1px solid var(--border); padding:28px 0; text-align:center; color:var(--text-dim); font-size:13px; }
+footer a { color:var(--accent); text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">dom-primitive-engine</div>
+    <h1>Why DOM Primitive Engine <span>Exists</span></h1>
+    <p class="sub">Three quiet disasters in every imperative DOM extraction</p>
+  </div>
+
+  <nav class="nav-links">
+    <a href="../../README.md">← Back to README</a>
+    <a class="active" href="#">01 · Why</a>
+    <a href="../02-pipeline/">02 · Pipeline</a>
+    <a href="../03-find/">03 · Find</a>
+    <a href="../04-read/">04 · Read</a>
+    <a href="../05-table-readers/">05 · Table Readers</a>
+    <a href="../06-architecture/">06 · Architecture</a>
+  </nav>
+
+  <hr />
+
+  <h2>The Old Pattern</h2>
+  <p>
+    When a user interacts with a table row — clicking an edit button, triggering a panel, submitting a form — 
+    the standard imperative approach reaches directly into the DOM and pulls out what it needs by position.
+    It's concise, it's readable, and it ships fast. Here's the classic version:
+  </p>
+
+  <div class="code-block">
+    <span class="code-label">the old way</span>
+    <pre><span class="cmt">// User clicks "Show" button in row 2</span>
+<span class="kw">const</span> <span class="obj">row</span>   <span class="pun">=</span> button<span class="pun">.</span><span class="fn">closest</span><span class="pun">(</span><span class="str">'tr'</span><span class="pun">);</span>
+<span class="kw">const</span> <span class="obj">cells</span> <span class="pun">=</span> row<span class="pun">.</span><span class="fn">querySelectorAll</span><span class="pun">(</span><span class="str">'td'</span><span class="pun">);</span>
+<span class="kw">const</span> <span class="obj">data</span>  <span class="pun">= {</span>
+  <span class="obj">name</span><span class="pun">:</span>     cells<span class="pun">[</span><span class="num">1</span><span class="pun">].</span>textContent<span class="pun">.</span><span class="fn">trim</span><span class="pun">(),</span> <span class="cmt">// ← index 1</span>
+  <span class="obj">category</span><span class="pun">:</span> cells<span class="pun">[</span><span class="num">2</span><span class="pun">].</span>textContent<span class="pun">.</span><span class="fn">trim</span><span class="pun">()</span>  <span class="cmt">// ← index 2</span>
+<span class="pun">};</span>
+<span class="fn">showPanel</span><span class="pun">(</span>data<span class="pun">);</span></pre>
+  </div>
+
+  <p>
+    It works fine. Until something changes. And something always changes.
+  </p>
+
+  <hr />
+
+  <h2>Three Failure Modes</h2>
+  <p>
+    The pattern above embeds three assumptions directly into JavaScript code. Each assumption is a future breakage
+    waiting to happen — and none of them announce themselves loudly when they break.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Failure</th>
+          <th>Description</th>
+          <th>When it silently breaks</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Index fragility</td>
+          <td style="color:var(--text);">Adding a checkbox column at position 0 shifts every index. <code>cells[1]</code> now returns the wrong column — not an error, just quietly wrong data.</td>
+          <td style="color:var(--accent4);">Column order changes</td>
+        </tr>
+        <tr>
+          <td>Layout coupling</td>
+          <td style="color:var(--text);">The extraction code "knows" the table structure. Change the layout → change the code → new deploy. The UI and the logic are entangled at the index level.</td>
+          <td style="color:var(--accent4);">UI redesign</td>
+        </tr>
+        <tr>
+          <td>No config boundary</td>
+          <td style="color:var(--text);">The extraction rules live inside JS. They cannot be driven from server config, feature flags, or JSON. Every variation requires a code change and a build.</td>
+          <td style="color:var(--accent4);">Backend-driven UIs</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr />
+
+  <h2>The Solution</h2>
+  <p>
+    The declarative approach separates <em>what to extract</em> from <em>how to traverse</em>. 
+    Instead of hard-coding <code>cells[1]</code>, you declare each extraction step as a named instruction 
+    in a JSON file. The instructions reference columns by name, not by position. 
+    Adding a checkbox column doesn't break anything — <code>td[data-field]</code> still selects only 
+    data cells, and the column-name mapping is explicit and stable.
+  </p>
+
+  <div class="code-block">
+    <span class="code-label">instructions.json</span>
+    <pre><span class="pun">[</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Start from the clicked button, walk up to the row"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"closest"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"root"</span> <span class="pun">},</span>
+    <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"selector"</span><span class="pun">:</span> <span class="str">"tr"</span> <span class="pun">}</span>
+  <span class="pun">},</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Collect only the data cells (not action cells)"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"querySelectorAll"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"previous"</span> <span class="pun">},</span>
+    <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"selector"</span><span class="pun">:</span> <span class="str">"td[data-field]"</span> <span class="pun">}</span>
+  <span class="pun">},</span>
+  <span class="pun">{</span>
+    <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Map each cell to its named column"</span><span class="pun">,</span>
+    <span class="str">"func"</span><span class="pun">:</span> <span class="str">"mapValues"</span><span class="pun">,</span>
+    <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"previous"</span> <span class="pun">},</span>
+    <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"read"</span><span class="pun">:</span> <span class="str">"text"</span> <span class="pun">}</span>
+  <span class="pun">}</span>
+<span class="pun">]</span></pre>
+  </div>
+
+  <p>
+    The column names themselves come from the caller — a <code>clientData</code> object that travels with 
+    the pipeline. This means the same extraction instructions work with any column configuration, 
+    driven from server data, feature flags, or runtime config — without touching the instructions file.
+  </p>
+
+  <div class="callout tip">
+    <strong>Key insight:</strong> The <code>narration</code> field in each instruction is not documentation — 
+    it's executable intent. Each step says what it does in English, then does exactly that. 
+    When a pipeline step fails, the narration is what appears in the debug trace — 
+    telling you precisely which step broke and why.
+  </div>
+
+  <hr />
+
+  <footer>
+    dom-primitive-engine &mdash; 
+    <a href="https://www.npmjs.com/package/dom-primitive-engine" target="_blank" rel="noopener">npm package</a>
+  </footer>
+
+</div>
+</body>
+</html>

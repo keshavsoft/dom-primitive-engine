@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Read Primitives — dom-primitive-engine</title>
+<style>
+:root {
+  --bg:#0d0f14; --surface:#161a22; --surface2:#1e2330; --border:#2a3040;
+  --accent:#4f8ef7; --accent2:#a78bfa; --accent3:#34d399; --accent4:#fb923c;
+  --text:#c9d1e0; --text-dim:#6b7592; --text-bright:#eef2ff; --code-bg:#111520;
+  --radius:10px; --mono:'Fira Code','Cascadia Code','JetBrains Mono',monospace;
+}
+body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; font-size:15px; line-height:1.65; min-height:100vh; }
+.page { max-width:820px; margin:0 auto; padding:0 24px 80px; }
+.hero { padding:60px 0 48px; text-align:center; }
+.eyebrow { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:var(--accent); background:rgba(79,142,247,.12); border:1px solid rgba(79,142,247,.25); padding:4px 14px; border-radius:100px; margin-bottom:18px; }
+h1 { font-size:clamp(1.8rem,4vw,2.8rem); font-weight:800; color:var(--text-bright); margin-bottom:16px; }
+h1 span { color:var(--accent3); }
+p.sub { font-size:16px; color:var(--text-dim); max-width:520px; margin:0 auto 24px; }
+h2 { font-size:1.1rem; font-weight:700; color:var(--text-bright); margin:28px 0 10px; }
+h3 { font-size:.95rem; font-weight:700; color:var(--accent2); margin:20px 0 8px; }
+p { margin-bottom:14px; }
+code { font-family:var(--mono); font-size:.9em; color:var(--accent2); background:rgba(167,139,250,.1); padding:1px 5px; border-radius:4px; }
+hr { border:none; border-top:1px solid var(--border); margin:48px 0; }
+.code-block { background:var(--code-bg); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; margin:14px 0; overflow-x:auto; position:relative; }
+.code-block pre { font-family:var(--mono); font-size:13px; line-height:1.7; color:var(--text); white-space:pre; }
+.code-label { position:absolute; top:10px; right:14px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-dim); }
+.kw { color:#c792ea; } .fn { color:#82aaff; } .str { color:#c3e88d; } .cmt { color:#546e7a; font-style:italic; } .num { color:#f78c6c; } .obj { color:#ffcb6b; } .pun { color:#89ddff; }
+.callout { border-radius:var(--radius); padding:16px 20px; margin:18px 0; font-size:14px; border-left:3px solid; }
+.callout.info { background:rgba(79,142,247,.08); border-color:var(--accent); color:var(--accent); }
+.callout.tip  { background:rgba(52,211,153,.08);  border-color:var(--accent3); color:var(--accent3); }
+.callout.warn { background:rgba(251,146,60,.08);   border-color:var(--accent4); color:var(--accent4); }
+.table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin:18px 0; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { background:var(--surface2); color:var(--text-dim); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.1em; padding:10px 16px; text-align:left; border-bottom:1px solid var(--border); }
+td { padding:10px 16px; border-bottom:1px solid var(--border); vertical-align:top; }
+tr:last-child td { border-bottom:none; }
+td:first-child { font-family:var(--mono); font-size:12px; color:var(--text-bright); white-space:nowrap; }
+td:nth-child(2) { color:var(--text-dim); }
+.nav-links { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 32px; }
+.nav-links a { color:var(--text-dim); text-decoration:none; font-size:13px; padding:6px 14px; border:1px solid var(--border); border-radius:100px; background:var(--surface); }
+.nav-links a:hover { color:var(--text-bright); border-color:var(--accent); }
+.nav-links a.active { color:var(--accent); border-color:var(--accent); background:rgba(79,142,247,.08); }
+footer { border-top:1px solid var(--border); padding:28px 0; text-align:center; color:var(--text-dim); font-size:13px; }
+footer a { color:var(--accent); text-decoration:none; }
+.sig-box { background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:12px 18px; font-family:var(--mono); font-size:13px; margin:12px 0; }
+.sig-box .sig-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--text-dim); margin-bottom:6px; }
+.sig-box .sig-line { color:var(--text-bright); }
+.sig-box span.type { color:var(--accent2); }
+.mapping-row { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--border); font-family:var(--mono); font-size:13px; }
+.mapping-row:last-child { border-bottom:none; }
+.mapping-row .from { color:var(--accent); background:rgba(79,142,247,.08); padding:3px 10px; border-radius:6px; }
+.mapping-row .arrow { color:var(--text-dim); }
+.mapping-row .to { color:var(--accent3); }
+.mapping-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 18px; margin:16px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">dom-primitive-engine</div>
+    <h1>Reading &amp; Mapping <span>Primitives</span></h1>
+    <p class="sub">readText, readValue, mapValues, mapNamedValues</p>
+  </div>
+
+  <nav class="nav-links">
+    <a href="../../README.md">← Back to README</a>
+    <a href="../01-why/">01 · Why</a>
+    <a href="../02-pipeline/">02 · Pipeline</a>
+    <a href="../03-find/">03 · Find</a>
+    <a class="active" href="#">04 · Read</a>
+    <a href="../05-table-readers/">05 · Table Readers</a>
+    <a href="../06-architecture/">06 · Architecture</a>
+  </nav>
+
+  <hr />
+
+  <h2>readText</h2>
+  <p>
+    Extracts the text content from a single DOM element. The simplest read primitive — 
+    one element in, one string out.
+  </p>
+
+  <div class="sig-box">
+    <div class="sig-label">Signature</div>
+    <div class="sig-line">
+      <span class="type">Input:</span> Element &nbsp;&nbsp;
+      <span class="type">Options:</span> { trim?: boolean } &nbsp;&nbsp;
+      <span class="type">Output:</span> string
+    </div>
+  </div>
+
+  <p>
+    The <code>trim</code> option (default: <code>true</code>) strips leading and trailing whitespace 
+    from the result. This matters for table cells that contain newlines around their content in the HTML source.
+  </p>
+
+  <div class="code-block">
+    <span class="code-label">readText.js</span>
+    <pre><span class="kw">export const</span> <span class="fn">readText</span> <span class="pun">= (</span>input<span class="pun">, {</span> trim <span class="pun">=</span> <span class="kw">true</span> <span class="pun">} = {}) =></span>
+  trim <span class="pun">?</span> input<span class="pun">.</span>textContent<span class="pun">.</span><span class="fn">trim</span><span class="pun">()</span> <span class="pun">:</span> input<span class="pun">.</span>textContent<span class="pun">;</span></pre>
+  </div>
+
+  <p>
+    <strong>When to use:</strong> for display-only table cells that contain text content, 
+    static text nodes, or any element where the value is not a form control.
+  </p>
+
+  <hr />
+
+  <h2>readValue</h2>
+  <p>
+    A smart form control reader. While <code>readText</code> always returns <code>.textContent</code>, 
+    <code>readValue</code> understands the semantics of HTML form elements — 
+    checkboxes, radios, selects, and inputs each return the right type of value.
+  </p>
+
+  <div class="sig-box">
+    <div class="sig-label">Signature</div>
+    <div class="sig-line">
+      <span class="type">Input:</span> Element &nbsp;&nbsp;
+      <span class="type">Output:</span> string | boolean | string[]
+    </div>
+  </div>
+
+  <h3>Decision table</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Element type</th>
+          <th>What it reads</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>checkbox (checked)</td>
+          <td style="color:var(--text);">Returns <code>true</code> (boolean)</td>
+        </tr>
+        <tr>
+          <td>checkbox (unchecked)</td>
+          <td style="color:var(--text);">Returns <code>false</code>, or the checkbox's <code>value</code> attribute if explicitly set</td>
+        </tr>
+        <tr>
+          <td>radio group</td>
+          <td style="color:var(--text);">Returns the <code>value</code> of the checked radio in the group</td>
+        </tr>
+        <tr>
+          <td>&lt;select multiple&gt;</td>
+          <td style="color:var(--text);">Returns an Array of selected option values</td>
+        </tr>
+        <tr>
+          <td>&lt;input&gt;, &lt;textarea&gt;, &lt;select&gt;</td>
+          <td style="color:var(--text);">Returns <code>.value</code></td>
+        </tr>
+        <tr>
+          <td>Any other element</td>
+          <td style="color:var(--text);">Returns trimmed <code>.textContent</code> (falls back gracefully)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="code-block">
+    <span class="code-label">readValue.js</span>
+    <pre><span class="kw">export const</span> <span class="fn">readValue</span> <span class="pun">= (</span>input<span class="pun">) => {</span>
+  <span class="kw">const</span> tag <span class="pun">=</span> input<span class="pun">.</span>tagName<span class="pun">.</span><span class="fn">toLowerCase</span><span class="pun">();</span>
+  <span class="kw">const</span> type <span class="pun">=</span> <span class="pun">(</span>input<span class="pun">.</span>type <span class="pun">||</span> <span class="str">''</span><span class="pun">).</span><span class="fn">toLowerCase</span><span class="pun">();</span>
+
+  <span class="cmt">// Checkbox: return boolean (or value if the attribute is explicitly set)</span>
+  <span class="kw">if</span> <span class="pun">(</span>tag <span class="pun">===</span> <span class="str">'input'</span> <span class="pun">&amp;&amp;</span> type <span class="pun">===</span> <span class="str">'checkbox'</span><span class="pun">) {</span>
+    <span class="kw">if</span> <span class="pun">(</span>input<span class="pun">.</span>checked<span class="pun">) {</span>
+      <span class="kw">return</span> input<span class="pun">.</span><span class="fn">hasAttribute</span><span class="pun">(</span><span class="str">'value'</span><span class="pun">) ?</span> input<span class="pun">.</span>value <span class="pun">:</span> <span class="kw">true</span><span class="pun">;</span>
+    <span class="pun">}</span>
+    <span class="kw">return false</span><span class="pun">;</span>
+  <span class="pun">}</span>
+
+  <span class="cmt">// Select[multiple]: return array of selected values</span>
+  <span class="kw">if</span> <span class="pun">(</span>tag <span class="pun">===</span> <span class="str">'select'</span> <span class="pun">&amp;&amp;</span> input<span class="pun">.</span>multiple<span class="pun">) {</span>
+    <span class="kw">return</span> Array<span class="pun">.</span><span class="fn">from</span><span class="pun">(</span>input<span class="pun">.</span>selectedOptions<span class="pun">).</span><span class="fn">map</span><span class="pun">(</span>opt <span class="pun">=></span> opt<span class="pun">.</span>value<span class="pun">);</span>
+  <span class="pun">}</span>
+
+  <span class="cmt">// Standard form controls: input, textarea, select</span>
+  <span class="kw">if</span> <span class="pun">([</span><span class="str">'input'</span><span class="pun">,</span> <span class="str">'textarea'</span><span class="pun">,</span> <span class="str">'select'</span><span class="pun">].</span><span class="fn">includes</span><span class="pun">(</span>tag<span class="pun">)) {</span>
+    <span class="kw">return</span> input<span class="pun">.</span>value<span class="pun">;</span>
+  <span class="pun">}</span>
+
+  <span class="cmt">// Fallback: any element with text content</span>
+  <span class="kw">return</span> input<span class="pun">.</span>textContent<span class="pun">.</span><span class="fn">trim</span><span class="pun">();</span>
+<span class="pun">};</span></pre>
+  </div>
+
+  <hr />
+
+  <h2>mapValues</h2>
+  <p>
+    Takes an <strong>array of elements</strong> and maps each one by array index to a column name 
+    from <code>clientData.columns</code>. Used when the pipeline has collected a set of data cells and 
+    needs to build a named object.
+  </p>
+
+  <div class="sig-box">
+    <div class="sig-label">Signature</div>
+    <div class="sig-line">
+      <span class="type">Input:</span> Element[] &nbsp;&nbsp;
+      <span class="type">Args:</span> { read: "text" | "value" } &nbsp;&nbsp;
+      <span class="type">ClientData:</span> { columns: string[] } &nbsp;&nbsp;
+      <span class="type">Output:</span> Record&lt;string, string&gt;
+    </div>
+  </div>
+
+  <p>
+    Given a <code>clientData</code> of <code>{ columns: ["id", "name", "category", "quantity"] }</code>, 
+    and an array of four cell elements, the result is:
+  </p>
+
+  <div class="mapping-wrap">
+    <div class="mapping-row">
+      <span class="from">cells[0]</span>
+      <span class="arrow">→</span>
+      <span class="to">id: "1"</span>
+    </div>
+    <div class="mapping-row">
+      <span class="from">cells[1]</span>
+      <span class="arrow">→</span>
+      <span class="to">name: "Hex Bolt"</span>
+    </div>
+    <div class="mapping-row">
+      <span class="from">cells[2]</span>
+      <span class="arrow">→</span>
+      <span class="to">category: "Fasteners"</span>
+    </div>
+    <div class="mapping-row">
+      <span class="from">cells[3]</span>
+      <span class="arrow">→</span>
+      <span class="to">quantity: "100"</span>
+    </div>
+  </div>
+
+  <div class="callout tip">
+    <strong>Key insight:</strong> The position in the array maps to the position in the columns array — but the <em>selector</em> in the previous step already filtered out action cells. When you use <code>td[data-field]</code>, adding a checkbox column at position 0 doesn't break anything, because the checkbox cell doesn't carry <code>data-field</code> and is never included in the array.
+  </div>
+
+  <p>
+    The <code>read</code> argument controls whether each element is read with <code>readText</code> 
+    (for display cells) or <code>readValue</code> (for form controls).
+  </p>
+
+  <hr />
+
+  <h2>mapNamedValues</h2>
+  <p>
+    Reads form controls by their <code>name</code> attribute instead of by position. 
+    Perfect for footer forms where inputs carry meaningful names like <code>name="itemName"</code>, 
+    <code>name="category"</code>, <code>name="quantity"</code>.
+  </p>
+
+  <div class="sig-box">
+    <div class="sig-label">Signature</div>
+    <div class="sig-line">
+      <span class="type">Input:</span> Element[] &nbsp;&nbsp;
+      <span class="type">Output:</span> Record&lt;string, string | string[]&gt;
+    </div>
+  </div>
+
+  <p>
+    No <code>columns</code> array is needed. The name attribute on each element <em>is</em> the column name.
+    When multiple inputs share the same name (for example, a checkbox group), 
+    <code>mapNamedValues</code> automatically collects them into an array.
+  </p>
+
+  <p>
+    Given a footer with three inputs (<code>name="itemName"</code>, 
+    <code>name="category"</code>, <code>name="quantity"</code>), the result is:
+  </p>
+
+  <div class="mapping-wrap">
+    <div class="mapping-row">
+      <span class="from">input[name="itemName"]</span>
+      <span class="arrow">→</span>
+      <span class="to">itemName: "New Bolt"</span>
+    </div>
+    <div class="mapping-row">
+      <span class="from">input[name="category"]</span>
+      <span class="arrow">→</span>
+      <span class="to">category: "Fasteners"</span>
+    </div>
+    <div class="mapping-row">
+      <span class="from">input[name="quantity"]</span>
+      <span class="arrow">→</span>
+      <span class="to">quantity: "50"</span>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>Multi-value fields:</strong> If two inputs share the same name, <code>mapNamedValues</code> collects their values into an array automatically. This handles checkbox groups and multi-select patterns without any special configuration.
+  </div>
+
+  <hr />
+
+  <footer>
+    dom-primitive-engine &mdash;
+    <a href="https://www.npmjs.com/package/dom-primitive-engine" target="_blank" rel="noopener">npm package</a>
+  </footer>
+
+</div>
+</body>
+</html>

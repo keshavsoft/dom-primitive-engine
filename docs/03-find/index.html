@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Find Primitives — dom-primitive-engine</title>
+<style>
+:root {
+  --bg:#0d0f14; --surface:#161a22; --surface2:#1e2330; --border:#2a3040;
+  --accent:#4f8ef7; --accent2:#a78bfa; --accent3:#34d399; --accent4:#fb923c;
+  --text:#c9d1e0; --text-dim:#6b7592; --text-bright:#eef2ff; --code-bg:#111520;
+  --radius:10px; --mono:'Fira Code','Cascadia Code','JetBrains Mono',monospace;
+}
+body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; font-size:15px; line-height:1.65; min-height:100vh; }
+.page { max-width:820px; margin:0 auto; padding:0 24px 80px; }
+.hero { padding:60px 0 48px; text-align:center; }
+.eyebrow { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:var(--accent); background:rgba(79,142,247,.12); border:1px solid rgba(79,142,247,.25); padding:4px 14px; border-radius:100px; margin-bottom:18px; }
+h1 { font-size:clamp(1.8rem,4vw,2.8rem); font-weight:800; color:var(--text-bright); margin-bottom:16px; }
+h1 span { color:var(--accent3); }
+p.sub { font-size:16px; color:var(--text-dim); max-width:520px; margin:0 auto 24px; }
+h2 { font-size:1.1rem; font-weight:700; color:var(--text-bright); margin:28px 0 10px; }
+h3 { font-size:.95rem; font-weight:700; color:var(--accent2); margin:20px 0 8px; }
+p { margin-bottom:14px; }
+code { font-family:var(--mono); font-size:.9em; color:var(--accent2); background:rgba(167,139,250,.1); padding:1px 5px; border-radius:4px; }
+hr { border:none; border-top:1px solid var(--border); margin:48px 0; }
+.code-block { background:var(--code-bg); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; margin:14px 0; overflow-x:auto; position:relative; }
+.code-block pre { font-family:var(--mono); font-size:13px; line-height:1.7; color:var(--text); white-space:pre; }
+.code-label { position:absolute; top:10px; right:14px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-dim); }
+.kw { color:#c792ea; } .fn { color:#82aaff; } .str { color:#c3e88d; } .cmt { color:#546e7a; font-style:italic; } .num { color:#f78c6c; } .obj { color:#ffcb6b; } .pun { color:#89ddff; }
+.callout { border-radius:var(--radius); padding:16px 20px; margin:18px 0; font-size:14px; border-left:3px solid; }
+.callout.info { background:rgba(79,142,247,.08); border-color:var(--accent); color:var(--accent); }
+.callout.tip  { background:rgba(52,211,153,.08);  border-color:var(--accent3); color:var(--accent3); }
+.callout.warn { background:rgba(251,146,60,.08);   border-color:var(--accent4); color:var(--accent4); }
+.table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin:18px 0; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { background:var(--surface2); color:var(--text-dim); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.1em; padding:10px 16px; text-align:left; border-bottom:1px solid var(--border); }
+td { padding:10px 16px; border-bottom:1px solid var(--border); vertical-align:top; }
+tr:last-child td { border-bottom:none; }
+td:first-child { font-family:var(--mono); font-size:12px; color:var(--text-bright); white-space:nowrap; }
+td:nth-child(2) { color:var(--text-dim); }
+.nav-links { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 32px; }
+.nav-links a { color:var(--text-dim); text-decoration:none; font-size:13px; padding:6px 14px; border:1px solid var(--border); border-radius:100px; background:var(--surface); }
+.nav-links a:hover { color:var(--text-bright); border-color:var(--accent); }
+.nav-links a.active { color:var(--accent); border-color:var(--accent); background:rgba(79,142,247,.08); }
+footer { border-top:1px solid var(--border); padding:28px 0; text-align:center; color:var(--text-dim); font-size:13px; }
+footer a { color:var(--accent); text-decoration:none; }
+.sig-box { background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:12px 18px; font-family:var(--mono); font-size:13px; margin:12px 0; }
+.sig-box .sig-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--text-dim); margin-bottom:6px; }
+.sig-box .sig-line { color:var(--text-bright); }
+.sig-box .sig-line span.type { color:var(--accent2); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">dom-primitive-engine</div>
+    <h1>Navigation <span>Primitives</span></h1>
+    <p class="sub">closest and querySelectorAll — walking the DOM declaratively</p>
+  </div>
+
+  <nav class="nav-links">
+    <a href="../../README.md">← Back to README</a>
+    <a href="../01-why/">01 · Why</a>
+    <a href="../02-pipeline/">02 · Pipeline</a>
+    <a class="active" href="#">03 · Find</a>
+    <a href="../04-read/">04 · Read</a>
+    <a href="../05-table-readers/">05 · Table Readers</a>
+    <a href="../06-architecture/">06 · Architecture</a>
+  </nav>
+
+  <hr />
+
+  <h2>closest</h2>
+  <p>
+    Starts from the input element and walks <strong>up</strong> the ancestor chain, returning the first element
+    that matches the given CSS selector. This is a thin wrapper over the native 
+    <code>Element.closest()</code> — the value is in the declarative pipeline runner that calls it, 
+    not in the primitive itself.
+  </p>
+
+  <div class="sig-box">
+    <div class="sig-label">Signature</div>
+    <div class="sig-line">
+      <span class="type">Input:</span> any DOM Element &nbsp;&nbsp;
+      <span class="type">Output:</span> Element | null
+    </div>
+  </div>
+
+  <p>
+    When <code>closest</code> returns <code>null</code> — meaning no ancestor matched the selector — 
+    the pipeline runner stops immediately and <code>runInstructions()</code> returns <code>null</code>. 
+    This is a valid, expected outcome (for example: the user clicked outside any table row). 
+    The caller decides whether <code>null</code> is an error.
+  </p>
+
+  <h3>Instruction step</h3>
+  <div class="code-block">
+    <span class="code-label">JSON</span>
+    <pre><span class="pun">{</span>
+  <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"Walk up from the clicked element to the nearest table row"</span><span class="pun">,</span>
+  <span class="str">"func"</span><span class="pun">:</span> <span class="str">"closest"</span><span class="pun">,</span>
+  <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"root"</span> <span class="pun">},</span>
+  <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"selector"</span><span class="pun">:</span> <span class="str">"tr"</span> <span class="pun">}</span>
+<span class="pun">}</span></pre>
+  </div>
+
+  <h3>Source — closest.js</h3>
+  <div class="code-block">
+    <span class="code-label">closest.js</span>
+    <pre><span class="kw">export const</span> <span class="fn">closest</span> <span class="pun">= (</span>input<span class="pun">, {</span> selector <span class="pun">}) =></span> input<span class="pun">.</span><span class="fn">closest</span><span class="pun">(</span>selector<span class="pun">);</span></pre>
+  </div>
+
+  <div class="callout tip">
+    This is the entire implementation. The power is in the instruction pipeline runner that calls it, not in the primitive itself. A primitive is just a named, single-purpose function. The pipeline is what makes it composable.
+  </div>
+
+  <hr />
+
+  <h2>querySelectorAll</h2>
+  <p>
+    Queries all <strong>descendants</strong> of the input element that match the given CSS selector. 
+    Returns a standard <code>Array</code> — not a <code>NodeList</code>.
+  </p>
+
+  <h3>Why Array instead of NodeList?</h3>
+  <p>
+    Arrays are composable. They work with <code>.map()</code>, <code>.filter()</code>, and 
+    <code>.reduce()</code> without conversion. NodeList does not. Because the next pipeline step 
+    (typically <code>mapValues</code>) expects to call <code>.map()</code> on the result, 
+    returning an Array is the correct contract here.
+  </p>
+
+  <div class="sig-box">
+    <div class="sig-label">Signature</div>
+    <div class="sig-line">
+      <span class="type">Input:</span> any DOM Element &nbsp;&nbsp;
+      <span class="type">Output:</span> Element[] (always an Array, never null)
+    </div>
+  </div>
+
+  <h3>Instruction step</h3>
+  <div class="code-block">
+    <span class="code-label">JSON</span>
+    <pre><span class="pun">{</span>
+  <span class="str">"narration"</span><span class="pun">:</span> <span class="str">"From the row, collect all cells that carry data-field attribute"</span><span class="pun">,</span>
+  <span class="str">"func"</span><span class="pun">:</span> <span class="str">"querySelectorAll"</span><span class="pun">,</span>
+  <span class="str">"sourcePath"</span><span class="pun">: {</span> <span class="str">"fileName"</span><span class="pun">:</span> <span class="str">"previous"</span> <span class="pun">},</span>
+  <span class="str">"arguments"</span><span class="pun">: {</span> <span class="str">"selector"</span><span class="pun">:</span> <span class="str">"td[data-field]"</span> <span class="pun">}</span>
+<span class="pun">}</span></pre>
+  </div>
+
+  <h3>Source — querySelectorAll.js</h3>
+  <div class="code-block">
+    <span class="code-label">querySelectorAll.js</span>
+    <pre><span class="kw">export const</span> <span class="fn">querySelectorAll</span> <span class="pun">= (</span>input<span class="pun">, {</span> selector <span class="pun">}) =></span>
+  Array<span class="pun">.</span><span class="fn">from</span><span class="pun">(</span>input<span class="pun">.</span><span class="fn">querySelectorAll</span><span class="pun">(</span>selector<span class="pun">));</span></pre>
+  </div>
+
+  <hr />
+
+  <h2>Selector Design Guidance</h2>
+  <p>
+    The CSS selector is the only thing that makes one instruction different from another of the same type. 
+    Good selector design is what makes a pipeline layout-independent.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Use case</th>
+          <th>Recommended selector</th>
+          <th>Why</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Find parent row</td>
+          <td style="color:var(--accent2); font-family:var(--mono);">"tr"</td>
+          <td style="color:var(--text);">Semantic, stable. Table rows don't change names.</td>
+        </tr>
+        <tr>
+          <td>Collect data cells only</td>
+          <td style="color:var(--accent2); font-family:var(--mono);">"td[data-field]"</td>
+          <td style="color:var(--text);"><code>data-field</code> attribute explicitly marks data cells, excluding checkbox or action columns regardless of their position.</td>
+        </tr>
+        <tr>
+          <td>Find parent form</td>
+          <td style="color:var(--accent2); font-family:var(--mono);">"form", "tfoot"</td>
+          <td style="color:var(--text);">Semantic containers — layout-independent, meaningful to screen readers and bots alike.</td>
+        </tr>
+        <tr>
+          <td>Collect named inputs</td>
+          <td style="color:var(--accent2); font-family:var(--mono);">"input[name]"</td>
+          <td style="color:var(--text);">Attribute-based, layout-independent. Only selects inputs that actually carry a name — the data contract, not the visual arrangement.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout info">
+    <strong>Rule of thumb:</strong> Prefer attribute selectors (<code>[data-field]</code>, <code>[name]</code>) over positional ones (<code>:nth-child(2)</code>). An attribute selector survives column reordering; a positional selector does not.
+  </div>
+
+  <hr />
+
+  <footer>
+    dom-primitive-engine &mdash;
+    <a href="https://www.npmjs.com/package/dom-primitive-engine" target="_blank" rel="noopener">npm package</a>
+  </footer>
+
+</div>
+</body>
+</html>
