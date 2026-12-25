@@ -4,6 +4,15 @@
   "description": "Browser-side DOM primitives with JSON-driven instructions",
   "type": "module",
   "license": "MIT",
+  "author": "KeshavSoft",
+  "homepage": "https://keshavsoft.github.io/dom-primitive-docs/repos/engine/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/keshavsoft/dom-primitive-engine.git"
+  },
+  "bugs": {
+    "url": "https://github.com/keshavsoft/dom-primitive-engine/issues"
+  },
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js"
