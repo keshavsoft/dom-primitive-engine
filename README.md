@@ -3,7 +3,7 @@
 > **Browser-native, declarative, instruction-driven DOM extraction engine.**  
 > Element in. Instruction pipeline runs. Clean JSON object out. Zero dependencies.
 
-[![npm version](https://img.shields.io/npm/v/dom-primitive-engine.svg?style=flat-square)](https://www.npmjs.com/package/dom-primitive-engine)
+[![npm version](https://badge.fury.io/js/dom-primitive-engine.svg)](https://www.npmjs.com/package/dom-primitive-engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
 ---
